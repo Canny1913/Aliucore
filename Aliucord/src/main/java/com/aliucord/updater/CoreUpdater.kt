@@ -2,7 +2,6 @@ package com.aliucord.updater
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.os.Build
 import com.aliucord.*
 import com.aliucord.api.NotificationsAPI
 import com.aliucord.entities.NotificationData
@@ -10,8 +9,6 @@ import com.aliucord.fragments.ConfirmDialog
 import com.aliucord.settings.*
 import com.aliucord.updater.CoreUpdater.isCustomCoreLoaded
 import com.aliucord.utils.*
-import dalvik.system.BaseDexClassLoader
-import java.io.File
 
 /**
  * Handles checking for core/base updates and updating the Aliucord core itself.
@@ -143,26 +140,8 @@ internal object CoreUpdater {
 
     // Check classloader paths to see if Aliucord.custom.zip is loaded
     private val _customCoreLoaded: Boolean by lazy {
-        val pathList = ReflectUtils.getField(
-            BaseDexClassLoader::class.java,
-            this.javaClass.classLoader,
-            "pathList",
-        )!!
-
-        @Suppress("UNCHECKED_CAST")
-        val dexElements = ReflectUtils.getField(
-            pathList,
-            "dexElements",
-        )!! as Array<Any>
-
-        val fieldName = when {
-            Build.VERSION.SDK_INT < 23 -> "file"
-            Build.VERSION.SDK_INT < 26 -> "zip"
-            else -> "path"
-        }
-
-        dexElements.any { element ->
-            val file = ReflectUtils.getField(element, fieldName)!! as File
+        val dexFiles = ARTUtils.getDexPaths()
+        dexFiles.any { file ->
             file.name == "Aliucord.custom.zip"
         }
     }

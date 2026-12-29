@@ -6,9 +6,8 @@
 
 package com.aliucord
 
+import android.app.Activity
 import android.content.Context
-import android.content.res.AssetManager
-import android.content.res.Resources
 import com.aliucord.Utils.appContext
 import com.aliucord.coreplugins.*
 import com.aliucord.coreplugins.accountstanding.AccountStanding
@@ -16,8 +15,7 @@ import com.aliucord.coreplugins.badges.DiscordBadges
 import com.aliucord.coreplugins.badges.SupporterBadges
 import com.aliucord.coreplugins.plugindownloader.PluginDownloader
 import com.aliucord.coreplugins.rn.RNAPI
-import com.aliucord.entities.CorePlugin
-import com.aliucord.entities.Plugin
+import com.aliucord.entities.*
 import com.aliucord.patcher.Patcher
 import com.aliucord.patcher.PreHook
 import com.aliucord.utils.GsonUtils.fromJson
@@ -102,20 +100,11 @@ object PluginManager {
 
             if (loader.getResource("resources.arsc") != null) {
                 // Based on https://stackoverflow.com/questions/7483568/dynamic-resource-loading-from-other-apk
-                val assets = AssetManager::class.java
-                    .getDeclaredConstructor()
-                    .newInstance()
-
-                AssetManager::class.java
-                    .getMethod("addAssetPath", String::class.java)
-                    .invoke(assets, file.absolutePath)
-
-                @Suppress("DEPRECATION")
-                pluginInstance.resources = Resources(
-                    /* assets = */ assets,
-                    /* metrics = */ context.resources.displayMetrics,
-                    /* config = */ context.resources.configuration,
-                )
+                val pluginResources = ARTUtils.loadResourceTable(context, listOf(file.absolutePath))!!
+                pluginInstance.resources = pluginResources
+                pluginInstance.pluginContext = PluginContext(Utils.appActivity, loader, pluginResources)
+            } else {
+                pluginInstance.pluginContext = PluginContext(Utils.appActivity)
             }
 
             plugins[name] = pluginInstance
@@ -290,41 +279,55 @@ object PluginManager {
         return "$installed Installed ($installedCore core) | $enabled Enabled ($enabledCore core)"
     }
 
-    @JvmStatic
-    fun loadCorePlugins(context: Context) {
-        val corePlugins = arrayOf(
-            CoreFixes(),
-            CoreFeatures(),
-            AccountStanding(),
-            ButtonsAPI(),
-            CommandHandler(),
-            CoreCommands(),
-            Decorations(),
-            DefaultStickers(),
-            DiscordBadges(),
-            ExperimentDefaults(),
-            ForwardedMessages(),
-            MessageAckFix(),
-            NewMessages(),
-            NewPins(),
-            NoTrack(),
-            PluginDownloader(),
-            Polls(),
-            Pronouns(),
-            RNAPI(),
-            RemoveBilling(),
-            RestartButton(),
-            ShowReplyMentionFix(),
-            SupportWarn(),
-            SupporterBadges(),
-            TokenLogin(),
+    internal fun loadCorePlugins() {
+        val corePluginClasses = arrayOf(
+            CoreFixes::class.java,
+            CoreFeatures::class.java,
+            AccountStanding::class.java,
+            ButtonsAPI::class.java,
+            CommandHandler::class.java,
+            CoreCommands::class.java,
+            Decorations::class.java,
+            DefaultStickers::class.java,
+            DiscordBadges::class.java,
+            ExperimentDefaults::class.java,
+            ForwardedMessages::class.java,
+            MessageAckFix::class.java,
+            NewMessages::class.java,
+            NewPins::class.java,
+            NoTrack::class.java,
+            PluginDownloader::class.java,
+            Polls::class.java,
+            Pronouns::class.java,
+            RNAPI::class.java,
+            RemoveBilling::class.java,
+            RestartButton::class.java,
+            ShowReplyMentionFix::class.java,
+            SupportWarn::class.java,
+            SupporterBadges::class.java,
+            TokenLogin::class.java,
+            UploadSize::class.java,
         )
+
+        val dexFiles = ARTUtils.getDexPaths()
+        val aliucordZip = dexFiles.find { it.name == "Aliucord.custom.zip" || it.name == "Aliucord.zip" } ?: error("Aliucord zip not found")
+        val context = PluginContext(Utils.appActivity, this::class.java.classLoader, aliucordZip.absolutePath)
+
+        val corePlugins = corePluginClasses.mapNotNull {
+            try {
+                it.getDeclaredConstructor().newInstance()
+            } catch (t: Throwable) {
+                logger.errorToast("Failed to instantiate coreplugin ${it.simpleName}", t)
+                null
+            }
+        }
 
         corePlugins.filter { p ->
             !Main.safeMode || p.isRequired
         }.forEach { p ->
-            logger.info("Loading coreplugin: ${p.name}")
             try {
+                logger.info("Loading coreplugin ${p.name}")
+                p.pluginContext = context
                 plugins[p.name] = p
                 p.load(context)
             } catch (e: Throwable) {
@@ -333,12 +336,22 @@ object PluginManager {
         }
     }
 
-    @JvmStatic
-    fun startCorePlugins() {
+    internal fun startCorePlugins() {
         for (p in plugins.values) {
             if (p !is CorePlugin) continue
             if (!isPluginEnabled(p.name)) continue
             startPlugin(p.name)
+        }
+    }
+
+    // FIXME: not exactly performant since ResourcesImpl forces a refresh on AssetManager
+    internal fun updatePluginContext(newActivity: Activity) {
+        plugins.values.forEach { plugin ->
+            plugin.pluginContext = PluginContext(
+                newActivity,
+                plugin::class.java.classLoader,
+                plugin.pluginContext.getPluginResources().assets
+            )
         }
     }
 }

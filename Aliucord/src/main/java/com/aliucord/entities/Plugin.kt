@@ -220,8 +220,19 @@ abstract class Plugin internal constructor(manifest: Manifest? = null) {
     @JvmField
     var settingsTab: SettingsTab? = null
 
+    /**
+     * An instance of [Context] giving you access to Discord and plugin resources.
+     */
+    lateinit var pluginContext: PluginContext
+        internal set
+
     /** The resources of your plugin. */
     @JvmField
+    @Deprecated(
+        message = "Plugin resources are now accessed using Plugin.getPluginContext.",
+        replaceWith = ReplaceWith("pluginContext"),
+        level = DeprecationLevel.WARNING,
+    )
     var resources: Resources? = null
 
     /** Whether your plugin has resources that need to be loaded */

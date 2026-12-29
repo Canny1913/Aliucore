@@ -14,12 +14,9 @@ import android.widget.Toast
 import com.aliucord.api.NotificationsAPI
 import com.aliucord.entities.CorePlugin
 import com.aliucord.entities.NotificationData
-import com.aliucord.patcher.Hook
-import com.aliucord.patcher.Patcher
+import com.aliucord.patcher.*
 import com.aliucord.screens.UpdaterScreen
-import com.aliucord.settings.ALIUCORD_SAFE_MODE_KEY
-import com.aliucord.settings.ALIUCORD_USE_JSDELIVR_CDN
-import com.aliucord.settings.AUTO_DISABLE_ON_CRASH_KEY
+import com.aliucord.settings.*
 import com.aliucord.updater.*
 import com.aliucord.updater.ManagerBuild.hasPatches
 import com.aliucord.utils.ReflectUtils
@@ -64,10 +61,11 @@ object Main {
         safeMode = settings.getBool(ALIUCORD_SAFE_MODE_KEY, false)
         alternativeCDN = settings.getBool(ALIUCORD_USE_JSDELIVR_CDN, false)
 
-        Patcher.addPatch(AppActivity::class.java, "onCreate", arrayOf(Bundle::class.java), Hook { param ->
+        Patcher.addPatch(AppActivity::class.java, "onCreate", arrayOf(Bundle::class.java), PreHook { param ->
             val activity = param.thisObject as AppActivity
             Utils.appActivity = activity // reset due to possible activity recreation
-
+            // update plugin resource instance to avoid stale object issues
+            PluginManager.updatePluginContext(activity)
             if (!activityInitialized.getAndSet(true)) {
                 onActivityInit(activity)
             }
@@ -98,7 +96,7 @@ object Main {
         }
     }
     fun onActivityInit(activity: AppActivity) {
-        PluginManager.loadCorePlugins(activity)
+        PluginManager.loadCorePlugins()
         loadAllPlugins(activity)
 
         if (loadedPlugins) {
@@ -217,7 +215,7 @@ object Main {
                 }
             }
 
-            if (!PluginManager.failedToLoad.isEmpty()) Utils.showToast("Some plugins failed to load. Check the plugins page for more info.")
+            if (PluginManager.failedToLoad.isNotEmpty()) Utils.showToast("Some plugins failed to load. Check the plugins page for more info.")
         }
         loadedPlugins = true
     }
