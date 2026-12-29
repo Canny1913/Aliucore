@@ -250,7 +250,7 @@ jobs:
     # Job-level env is not accessible here either.
     if: ${{ github.ref == 'refs/heads/main'
       && needs.inspect.outputs.coreDeploy == 'true'
-      && github.repository == 'Aliucord/Aliucord' }}
+      && github.repository == 'Canny1913/Aliucore' }}
     permissions:
       contents: read
     steps:

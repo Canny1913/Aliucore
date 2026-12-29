@@ -11,7 +11,7 @@ plugins {
     alias(libs.plugins.publish)
 }
 
-group = "com.aliucord"
+group = "io.github.canny1913"
 version = "2.12.0"
 
 android {
@@ -80,7 +80,7 @@ tasks.withType<JavaCompile> {
 }
 
 mavenPublishing {
-    coordinates("com.aliucord", "Aliucord")
+    coordinates("io.github.canny1913", "Aliucore")
     configure(AndroidMultiVariantLibrary(
         includedBuildTypeValues = setOf("debug"),
     ))
